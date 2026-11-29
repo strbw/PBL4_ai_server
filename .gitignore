@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+*.jpg
+*.jpeg
+*.png
+.env
+esp32_cam_client/
