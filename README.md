@@ -1,6 +1,6 @@
 # Hệ Thống Chẩn Đoán Bệnh Cây Cà Chua — AI Server (PBL4)
 
-Service AI nhận diện 14 nhóm trạng thái/bệnh trên lá và quả cà chua sử dụng **Flask + YOLOv8 (`best.pt`)**, nhận ảnh JPEG từ **ESP32-S3-CAM (OV5640)** thông qua **Central Server (`handshake.huyn.site`)**.
+Service AI nhận diện 14 nhóm trạng thái/bệnh trên lá và quả cà chua bằng **Flask + YOLOv8 (`best.pt`)**, nhận ảnh JPEG từ **ESP32-S3-CAM (OV5640)** thông qua **Central Server (`handshake.huyn.site`)**.
 
 ---
 
@@ -25,7 +25,7 @@ Service AI nhận diện 14 nhóm trạng thái/bệnh trên lá và quả cà c
 
 ```text
 PBL4_ai_server/
-├── README.md                  # Tài liệu cài đặt, vận hành & tích hợp API
+├── README.md                  # Tài liệu cài đặt, chạy trên Windows & tích hợp API
 ├── .gitignore                 # Bỏ qua ảnh test, cache Python và biến môi trường
 └── ai_server/                 # Source code Server AI (Python)
     ├── ai_server.py           # Flask API nhận ảnh, chạy YOLOv8 và vẽ BBox
@@ -43,9 +43,9 @@ PBL4_ai_server/
 
 ### 3.1. Thông tin Endpoint AI Server
 
-Tùy theo cách triển khai (xem Mục 4), `<AI_BASE_URL>` là một trong hai địa chỉ sau:
-- **Chạy trực tiếp cùng Central Server (Khuyên dùng - 24/7):** `http://127.0.0.1:5000`
-- **Chạy tạm trên máy local qua Ngrok (Test/Demo):** `https://fanning-washbowl-unlivable.ngrok-free.dev` *(URL thay đổi mỗi khi khởi động lại Ngrok)*
+Tùy theo việc AI Server chạy chung máy hay khác máy với Central Server, `<AI_BASE_URL>` là:
+- **Chạy chung máy Windows với Central Server (Khuyên dùng):** `http://127.0.0.1:5000`
+- **Chạy khác máy qua Ngrok (Test/Demo):** `https://fanning-washbowl-unlivable.ngrok-free.dev` *(URL thay đổi mỗi khi khởi động lại Ngrok)*
 
 Các endpoint của AI Server:
 - **Chẩn đoán ảnh (Inference):**
@@ -70,13 +70,13 @@ Khi Central Server nhận ảnh từ ESP32 tại `/api/v1/devices/image`, Backen
   ngrok-skip-browser-warning: true
   ```
   - Central Server truyền nguyên vẹn header `Authorization` từ ESP32 sang để AI Server xác thực và đọc `device_id`.
-  - Header `ngrok-skip-browser-warning: true` bắt buộc khi gọi qua Ngrok Free (có thể giữ nguyên khi gọi nội bộ, không gây ảnh hưởng).
+  - Header `ngrok-skip-browser-warning: true` bắt buộc khi gọi qua Ngrok Free (gọi nội bộ `127.0.0.1` vẫn giữ nguyên được, không ảnh hưởng).
 - **Body:** Raw binary dữ liệu ảnh JPEG nhận từ ESP32 (không bọc JSON, không dùng `multipart/form-data`).
 
 #### Xác thực JWT & quản lý thông tin bí mật
 - AI Server xác thực chữ ký JWT bằng thuật toán `HS256` và biến môi trường **`JWT_SECRET_KEY`**. Khóa này **phải trùng khớp** với khóa Central Server dùng để ký token.
 - Payload trong JWT cần có trường `device_id` (ví dụ `{"device_id": "esp32"}`) để AI Server gắn kết quả vào đúng thiết bị.
-- Không lưu `JWT_SECRET_KEY` hay `JWT_TOKEN` thật trong mã nguồn, README hoặc log trên Git; trao đổi riêng giữa team AI và Backend. Nếu thông tin thật từng bị đẩy lên Git, cần đổi mới khóa tại nơi phát hành.
+- Không lưu `JWT_SECRET_KEY` hoặc `JWT_TOKEN` thật trong mã nguồn, README hoặc log trên Git; trao đổi riêng giữa team AI và Backend.
 
 ### 3.3. Dữ liệu JSON AI Server trả về (`HTTP 200 OK`)
 
@@ -118,61 +118,54 @@ Khi Central Server nhận ảnh từ ESP32 tại `/api/v1/devices/image`, Backen
 
 ### 3.5. Checklist xử lý lỗi `HTTP 502 Bad Gateway`
 Nếu ESP32 gửi ảnh lên `handshake.huyn.site/api/v1/devices/image` và nhận về `HTTP 502`, Backend kiểm tra 3 mục sau:
-1. Kiểm tra tiến trình Central Server và AI Server có đang chạy ổn định không (test `GET /health`).
-2. Xác nhận URL đích (`http://127.0.0.1:5000/v1/predict/image` nếu chạy chung server, hoặc link Ngrok mới nhất kèm header `ngrok-skip-browser-warning: true` nếu gọi qua Ngrok) và phương thức phải là **`POST`**.
-3. **Restart lại service Central Server** sau khi cập nhật `.env` hoặc cấu hình mới.
+1. Kiểm tra Central Server và AI Server đều đang chạy (test `GET /health`).
+2. Xác nhận URL đích (`http://127.0.0.1:5000/v1/predict/image` nếu chạy chung máy, hoặc link Ngrok mới nhất kèm header `ngrok-skip-browser-warning: true` nếu gọi qua Ngrok) và phương thức phải là **`POST`**.
+3. **Restart lại Central Server** sau khi cập nhật `.env` hoặc cấu hình mới.
 
 ---
 
-## 4. Hướng Dẫn Build & Chạy AI Server
+## 4. Hướng Dẫn Build & Chạy AI Server Trên Windows (PowerShell)
 
-### Cách 1: Build & chạy trực tiếp trên Central Server (Linux/Ubuntu — Khuyên dùng 24/7)
+**Yêu cầu:** Python 3.10 trở lên (đã tích *Add Python to PATH*).
 
-1. **Kéo code và cài đặt thư viện:**
-   ```bash
-   git clone [https://github.com/strbw/PBL4_ai_server.git](https://github.com/strbw/PBL4_ai_server.git)
-   cd PBL4_ai_server/ai_server
+### Bước 1: Kéo code & cài đặt thư viện
+Mở **PowerShell** (hoặc Terminal trong VS Code) và chạy:
 
-   # Cài PyTorch bản CPU trước nếu server không có GPU (nhẹ hơn nhiều so với bản CUDA)
-   pip install torch torchvision --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
-   pip install -r requirements.txt
-   ```
-   *(Nếu Ubuntu/Debian báo thiếu thư viện OpenCV `libGL.so.1`, chạy thêm: `sudo apt-get update && sudo apt-get install -y libgl1 libglib2.0-0`)*
+```powershell
+git clone [https://github.com/strbw/PBL4_ai_server.git](https://github.com/strbw/PBL4_ai_server.git)
+cd PBL4_ai_server\ai_server
 
-2. **Thiết lập `JWT_SECRET_KEY` và chạy ngầm cổng 5000:**
-   ```bash
-   export JWT_SECRET_KEY="<shared-secret-from-Central-Server>"
-   nohup python3 ai_server.py > ai.log 2>&1 &
-   ```
+# (Khuyên dùng) Tạo môi trường ảo để tránh xung đột thư viện
+python -m venv venv
+.\venv\Scripts\Activate.ps1
 
-3. **Kiểm tra AI Server đã hoạt động:**
-   ```bash
-   curl [http://127.0.0.1:5000/health](http://127.0.0.1:5000/health)
-   # Kết quả: {"model": "best.pt", "status": "ok"}
-   ```
-   *(Lúc này Backend chỉ cần trỏ về `http://127.0.0.1:5000/v1/predict/image`, không cần dùng Ngrok).*
+# Nếu máy không có GPU NVIDIA, cài PyTorch bản CPU trước cho nhẹ:
+pip install torch torchvision --index-url [https://download.pytorch.org/whl/cpu](https://download.pytorch.org/whl/cpu)
 
----
+# Cài các thư viện cần thiết:
+pip install -r requirements.txt
+```
 
-### Cách 2: Chạy Local trên Windows + Ngrok (Dùng khi test tạm hoặc VPS yếu RAM)
+### Bước 2: Khởi động AI Server (Terminal 1)
+Thiết lập `JWT_SECRET_KEY` (khớp với Central Server) và chạy cổng `5000`:
 
-1. **Cài đặt thư viện:**
-   ```powershell
-   cd ai_server
-   pip install -r requirements.txt
-   ```
-2. **Thiết lập khóa JWT và bật AI Server (Terminal 1):**
-   ```powershell
-   $env:JWT_SECRET_KEY = "<shared-secret-from-Central-Server>"
-   python ai_server.py
-   ```
-3. **Mở cổng Internet bằng Ngrok (Terminal 2):**
+```powershell
+$env:JWT_SECRET_KEY = "<shared-secret-from-Central-Server>"
+python ai_server.py
+```
+
+*(Kiểm tra nhanh server đã lên bằng cách mở trình duyệt vào `http://127.0.0.1:5000/health` — trả về `{"model": "best.pt", "status": "ok"}` là thành công).*
+
+- **Nếu Central Server chạy chung máy Windows này:** Backend gọi thẳng `POST http://127.0.0.1:5000/v1/predict/image`, xong ở đây (không cần chạy Bước 3).
+
+### Bước 3: Mở cổng Internet bằng Ngrok (Chỉ cần nếu chạy khác máy)
+1. **Terminal 2:** Bật Ngrok trỏ vào cổng `5000`:
    ```powershell
    ngrok http 5000
    ```
-4. **Kiểm tra thông luồng qua Internet (Terminal 3):**
+2. **Terminal 3:** Kiểm tra thông luồng qua Internet và lấy đường link gửi cho Backend:
    ```powershell
    $env:JWT_TOKEN = "<valid-device-JWT>"
    python check_server.py
    ```
-   *Nếu trả về `HTTP 200`, gửi đường dẫn `https://.../v1/predict/image` in ra ở Terminal cho Backend cập nhật vào `.env`.*
+   *Nếu báo `HTTP 200`, copy đường dẫn `https://.../v1/predict/image` in ra ở Terminal để cấu hình vào Central Server.*
